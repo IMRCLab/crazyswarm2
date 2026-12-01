@@ -970,7 +970,8 @@ private:
     if (publisher_odom_) {
       nav_msgs::msg::Odometry msg;
       msg.header.stamp = node_->get_clock()->now();
-      msg.header.frame_id = name_;
+      msg.header.frame_id = reference_frame_;
+      msg.child_frame_id = name_;
       msg.pose.pose.position.x = data->x / 1000.0f;
       msg.pose.pose.position.y = data->y / 1000.0f;
       msg.pose.pose.position.z = data->z / 1000.0f;
@@ -990,6 +991,18 @@ private:
       //msg.twist.twist.angular.z = data->rateYaw / 1000.0f;
 
       publisher_odom_->publish(msg);
+
+      // The pose logger already broadcasts this transform; avoid publishing it twice
+      if (!publisher_pose_) {
+        geometry_msgs::msg::TransformStamped tf_msg;
+        tf_msg.header = msg.header;
+        tf_msg.child_frame_id = name_;
+        tf_msg.transform.translation.x = msg.pose.pose.position.x;
+        tf_msg.transform.translation.y = msg.pose.pose.position.y;
+        tf_msg.transform.translation.z = msg.pose.pose.position.z;
+        tf_msg.transform.rotation = msg.pose.pose.orientation;
+        tf_broadcaster_.sendTransform(tf_msg);
+      }
     }
 
   }
