@@ -14,9 +14,8 @@ def generate_launch_description():
             get_package_share_directory('crazyflie'), 'launch'),
             '/launch.py']),
         launch_arguments={
-            'gui': 'false',
-            'teleop': 'false',
-            'mocap': 'false',
+            'teleop': 'False',
+            'mocap': 'False',
             }.items())
 
     return LaunchDescription([

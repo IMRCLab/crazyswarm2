@@ -11,6 +11,12 @@ Velocity mapping from the incoming Twist message:
   angular.z -> yaw_rate (rad/s)
   linear.z  -> < 0 triggers landing; >= 0 continues hovering
 
+Parameters:
+  hover_height (float, default 0.5): takeoff and hover height in meters
+  incoming_twist_topic (string, default /cmd_vel): Twist topic to subscribe to
+  robot_prefix (string, default ''): robot to control, e.g. /cf231;
+    the first crazyflie in crazyflies.yaml is used if empty
+
 Usage:
   ros2 run crazyflie_examples vel_mux --ros-args -p hover_height:=0.5
 Then send commands with, e.g.:
@@ -22,7 +28,7 @@ from geometry_msgs.msg import Twist
 import rclpy
 
 
-HOVER_HEIGHT = 0.5
+DEFAULT_HOVER_HEIGHT = 0.5
 TAKEOFF_DURATION = 2.0
 LAND_HEIGHT = 0.05
 
@@ -30,7 +36,24 @@ LAND_HEIGHT = 0.05
 def main():
     swarm = Crazyswarm()
     timeHelper = swarm.timeHelper
-    cf = swarm.allcfs.crazyflies[0]
+    node = swarm.allcfs
+
+    node.declare_parameter('hover_height', DEFAULT_HOVER_HEIGHT)
+    node.declare_parameter('incoming_twist_topic', '/cmd_vel')
+    node.declare_parameter('robot_prefix', '')
+    hover_height = node.get_parameter('hover_height').value
+    twist_topic = node.get_parameter('incoming_twist_topic').value
+    robot_prefix = node.get_parameter('robot_prefix').value
+
+    if robot_prefix:
+        matches = [c for c in node.crazyflies if c.prefix == robot_prefix]
+        if not matches:
+            known = [c.prefix for c in node.crazyflies]
+            raise RuntimeError(
+                f"robot_prefix '{robot_prefix}' not found, available: {known}")
+        cf = matches[0]
+    else:
+        cf = node.crazyflies[0]
 
     has_taken_off = False
     received_first_cmd_vel = False
@@ -48,10 +71,11 @@ def main():
         if not msg_is_zero and not received_first_cmd_vel and msg.linear.z >= 0.0:
             received_first_cmd_vel = True
 
-    swarm.allcfs.create_subscription(Twist, '/cmd_vel', cmd_vel_callback, 10)
+    node.create_subscription(Twist, twist_topic, cmd_vel_callback, 10)
 
-    swarm.allcfs.get_logger().info(
-        f'vel_mux ready for {cf.prefix}, hover height: {HOVER_HEIGHT} m'
+    node.get_logger().info(
+        f'vel_mux ready for {cf.prefix}, hover height: {hover_height} m, '
+        f'listening on {twist_topic}'
     )
 
     while rclpy.ok():
@@ -60,7 +84,7 @@ def main():
             # Either arm using the joystick or uncomment the following lines.
             # cf.arm(True)
             # timeHelper.sleep(1.0)
-            cf.takeoff(targetHeight=HOVER_HEIGHT, duration=TAKEOFF_DURATION)
+            cf.takeoff(targetHeight=hover_height, duration=TAKEOFF_DURATION)
             has_taken_off = True
             timeHelper.sleep(TAKEOFF_DURATION)
 
@@ -70,7 +94,7 @@ def main():
                     vx=msg_cmd_vel.linear.x,
                     vy=msg_cmd_vel.linear.y,
                     yaw_rate=msg_cmd_vel.angular.z,
-                    z_distance=HOVER_HEIGHT,
+                    z_distance=hover_height,
                 )
             else:
                 cf.notifySetpointsStop()
