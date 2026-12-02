@@ -134,7 +134,7 @@ firmware_logging:
 <span class="w">        </span>frequency:<span class="w"> </span><span class="m">10</span><span class="w"> </span><span class="c1"># Hz</span>
 </pre></div>
 </div>
-<p>In the first terminal, launch the server (use <cite>backend:=cflib</cite> if you need the odom topic)</p>
+<p>In the first terminal, launch the server</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>ros2<span class="w"> </span>launch<span class="w"> </span>crazyflie<span class="w"> </span>launch.py
 </pre></div>
 </div>
@@ -235,43 +235,50 @@ With a <a class="reference external" href="https://www.bitcraze.io/products/flow
 <section id="connecting-with-the-crazyflie">
 <h3>Connecting with the Crazyflie<a class="headerlink" href="#connecting-with-the-crazyflie" title="Link to this heading"></a></h3>
 <p>Let’s first look at the launch file real quick (multiranger_mapping_launch.py):</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="k">return</span><span class="w"> </span>LaunchDescription<span class="o">([</span>
-<span class="w">    </span>IncludeLaunchDescription<span class="o">(</span>
-<span class="w">    </span>PythonLaunchDescriptionSource<span class="o">([</span>os.path.join<span class="o">(</span>
-<span class="w">        </span>get_package_share_directory<span class="o">(</span><span class="s1">'crazyflie'</span><span class="o">)</span>,<span class="w"> </span><span class="s1">'launch'</span><span class="o">)</span>,
-<span class="w">        </span><span class="s1">'/launch.py'</span><span class="o">])</span>,
-<span class="w">    </span><span class="nv">launch_arguments</span><span class="o">={</span>
-<span class="w">        </span><span class="s1">'backend'</span>:<span class="w"> </span><span class="s1">'cflib'</span>,
-<span class="w">        </span><span class="s1">'gui'</span>:<span class="w"> </span><span class="s1">'false'</span>,
-<span class="w">        </span><span class="s1">'teleop'</span>:<span class="w"> </span><span class="s1">'false'</span>,
-<span class="w">        </span><span class="s1">'mocap'</span>:<span class="w"> </span><span class="s1">'false'</span>,
-<span class="w">        </span><span class="o">}</span>.items<span class="o">())</span>,
-<span class="w">    </span>Node<span class="o">(</span>
-<span class="w">        </span><span class="nv">package</span><span class="o">=</span><span class="s1">'crazyflie'</span>,
-<span class="w">        </span><span class="nv">executable</span><span class="o">=</span><span class="s1">'vel_mux.py'</span>,
-<span class="w">        </span><span class="nv">name</span><span class="o">=</span><span class="s1">'vel_mux'</span>,
-<span class="w">        </span><span class="nv">output</span><span class="o">=</span><span class="s1">'screen'</span>,
-<span class="w">        </span><span class="nv">parameters</span><span class="o">=[{</span><span class="s1">'hover_height'</span>:<span class="w"> </span><span class="m">0</span>.3<span class="o">}</span>,
-<span class="w">                    </span><span class="o">{</span><span class="s1">'incoming_twist_topic'</span>:<span class="w"> </span><span class="s1">'/cmd_vel'</span><span class="o">}</span>,
-<span class="w">                    </span><span class="o">{</span><span class="s1">'robot_prefix'</span>:<span class="w"> </span><span class="s1">'/cf231'</span><span class="o">}]</span>
-<span class="w">    </span><span class="o">)</span>,
-<span class="w">    </span>IncludeLaunchDescription<span class="o">(</span>
-<span class="w">        </span>PythonLaunchDescriptionSource<span class="o">(</span>
-<span class="w">            </span>os.path.join<span class="o">(</span>get_package_share_directory<span class="o">(</span><span class="s1">'slam_toolbox'</span><span class="o">)</span>,<span class="w"> </span><span class="s1">'launch/online_async_launch.py'</span><span class="o">))</span>,
-<span class="w">        </span><span class="nv">launch_arguments</span><span class="o">={</span>
-<span class="w">            </span><span class="s1">'slam_params_file'</span>:<span class="w"> </span>os.path.join<span class="o">(</span>get_package_share_directory<span class="o">(</span><span class="s1">'crazyflie_examples'</span><span class="o">)</span>,<span class="w"> </span><span class="s1">'config/slam_params.yaml'</span><span class="o">)</span>,
-<span class="w">            </span><span class="s1">'use_sim_time'</span>:<span class="w"> </span><span class="s1">'False'</span>,
-<span class="w">        </span><span class="o">}</span>.items<span class="o">()</span>
-<span class="w">    </span><span class="o">)</span>,
-<span class="o">])</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">generate_launch_description</span><span class="p">():</span>
+
+    <span class="k">return</span> <span class="n">LaunchDescription</span><span class="p">(</span>
+        <span class="p">[</span>
+            <span class="n">IncludeLaunchDescription</span><span class="p">(</span>
+                <span class="n">PythonLaunchDescriptionSource</span><span class="p">(</span>
+                    <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                        <span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'crazyflie_examples'</span><span class="p">),</span>
+                        <span class="s1">'launch/keyboard_velmux_launch.py'</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="p">),</span>
+            <span class="p">),</span>
+            <span class="n">IncludeLaunchDescription</span><span class="p">(</span>
+                <span class="n">PythonLaunchDescriptionSource</span><span class="p">(</span>
+                    <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                        <span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'slam_toolbox'</span><span class="p">),</span>
+                        <span class="s1">'launch/online_async_launch.py'</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="p">),</span>
+                <span class="n">launch_arguments</span><span class="o">=</span><span class="p">{</span>
+                    <span class="s1">'slam_params_file'</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                        <span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'crazyflie_examples'</span><span class="p">),</span>
+                        <span class="s1">'config/slam_params.yaml'</span><span class="p">,</span>
+                    <span class="p">),</span>
+                    <span class="s1">'use_sim_time'</span><span class="p">:</span> <span class="s1">'False'</span><span class="p">,</span>
+                <span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span>
+            <span class="p">),</span>
+        <span class="p">]</span>
+    <span class="p">)</span>
 </pre></div>
 </div>
-<p>Here is an explanation of the nodes:</p>
+<p>Here is an explanation of the launch files:</p>
 <ul class="simple">
-<li><p>The first node enables the crazyflie server, namely the python version (cflib) as that currently has logging enabled. This takes the crazyflies.yaml file you just edited and uses those values to set up the crazyflie. You might need to change some topic strings based on your Crazyflie name (<cite>/cf231</cite> to something else)</p></li>
-<li><p>The second node is a velocity command handler, which takes an incoming twist message, makes the Crazyflie take off to a fixed height and enables velocity control of external packages (you’ll see why soon enough).</p></li>
-<li><p>The third node is the slam toolbox node. You noted that we gave it some different parameters, which can be found in the crazyflie_examples/config/slam_params.yaml. Here we upped the speed of the map generation, decreased the resolution and turn of ray matching as mentioned in the warning above.</p></li>
+<li><p>The first launch file (keyboard_velmux_launch.py) starts everything needed to fly the Crazyflie with the keyboard: the Crazyflie server (with the default backend, using the crazyflies.yaml file you just edited), and a velocity command handler (vel_mux) which takes an incoming twist message, makes the Crazyflie take off to a fixed height and enables velocity control by external packages. You might need to change the robot name (<cite>/cf231</cite>) in keyboard_velmux_launch.py if your Crazyflie has a different name.</p></li>
+<li><p>The second launch file is the slam toolbox node. You noted that we gave it some different parameters, which can be found in the crazyflie_examples/config/slam_params.yaml. Here we upped the speed of the map generation, decreased the resolution and turn of ray matching as mentioned in the warning above.</p></li>
 </ul>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The SLAM toolbox gets the pose of the Crazyflie from the <code class="docutils literal notranslate"><span class="pre">tf</span></code> tree (<code class="docutils literal notranslate"><span class="pre">cf231/odom</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">cf231</span></code>) and not from the <code class="docutils literal notranslate"><span class="pre">odom</span></code> topic.
+This transform is broadcast by the Crazyflie server whenever the <code class="docutils literal notranslate"><span class="pre">odom</span></code> <strong>or</strong> the <code class="docutils literal notranslate"><span class="pre">pose</span></code> default topic is enabled,
+so it is enough to enable <code class="docutils literal notranslate"><span class="pre">odom</span></code> as shown above. If the SLAM toolbox drops all scans (e.g., with messages about missing transforms), check with
+<code class="docutils literal notranslate"><span class="pre">ros2</span> <span class="pre">topic</span> <span class="pre">echo</span> <span class="pre">/tf</span></code> that the transform is published. Mind that the <code class="docutils literal notranslate"><span class="pre">pose</span></code> topic is not needed for this tutorial; if you
+keep it in crazyflies.yaml next to <code class="docutils literal notranslate"><span class="pre">odom</span></code>, you can remove it.</p>
+</div>
 <p>Turn on your crazyflie and put it in the middle of the room you would like to map. Make sure to mark the starting position for later.</p>
 <p>Now startup the crazyflie server with the following example launch file, after sourcing the ‘setup.bash’ of course:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">source</span><span class="w"> </span>install/setup.bash
@@ -353,66 +360,84 @@ Either you can replace those that are there already (‘map.*’), or call them 
 </section>
 <section id="looking-at-the-launch-file">
 <h3>Looking at the Launch file<a class="headerlink" href="#looking-at-the-launch-file" title="Link to this heading"></a></h3>
-<p>Let’s take a look at the launch file (multiranger_nav3_launch.py):</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">map_name</span> <span class="o">=</span> <span class="s1">'map'</span>
+<p>Let’s take a look at the launch file (multiranger_nav2_launch.py):</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">generate_launch_description</span><span class="p">():</span>
 
-<span class="k">return</span> <span class="n">LaunchDescription</span><span class="p">([</span>
+    <span class="n">map_name</span> <span class="o">=</span> <span class="s1">'map'</span>
 
-    <span class="n">IncludeLaunchDescription</span><span class="p">(</span>
-        <span class="n">PythonLaunchDescriptionSource</span><span class="p">([</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-            <span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'crazyflie'</span><span class="p">),</span> <span class="s1">'launch'</span><span class="p">),</span>
-            <span class="s1">'/launch.py'</span><span class="p">]),</span>
-        <span class="n">launch_arguments</span><span class="o">=</span><span class="p">{</span>
-            <span class="s1">'backend'</span><span class="p">:</span> <span class="s1">'cflib'</span><span class="p">,</span>
-            <span class="s1">'gui'</span><span class="p">:</span> <span class="s1">'false'</span><span class="p">,</span>
-            <span class="s1">'teleop'</span><span class="p">:</span> <span class="s1">'false'</span><span class="p">,</span>
-            <span class="s1">'mocap'</span><span class="p">:</span> <span class="s1">'false'</span><span class="p">,</span>
-            <span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">()),</span>
-    <span class="n">Node</span><span class="p">(</span>
-        <span class="n">package</span><span class="o">=</span><span class="s1">'crazyflie'</span><span class="p">,</span>
-        <span class="n">executable</span><span class="o">=</span><span class="s1">'vel_mux.py'</span><span class="p">,</span>
-        <span class="n">name</span><span class="o">=</span><span class="s1">'vel_mux'</span><span class="p">,</span>
-        <span class="n">output</span><span class="o">=</span><span class="s1">'screen'</span><span class="p">,</span>
-        <span class="n">parameters</span><span class="o">=</span><span class="p">[{</span><span class="s1">'hover_height'</span><span class="p">:</span> <span class="mf">0.3</span><span class="p">},</span>
-                    <span class="p">{</span><span class="s1">'incoming_twist_topic'</span><span class="p">:</span> <span class="s1">'/cmd_vel'</span><span class="p">},</span>
-                    <span class="p">{</span><span class="s1">'robot_prefix'</span><span class="p">:</span> <span class="s1">'/cf231'</span><span class="p">}]</span>
-    <span class="p">),</span>
-    <span class="n">IncludeLaunchDescription</span><span class="p">(</span>
-        <span class="n">PythonLaunchDescriptionSource</span><span class="p">(</span>
-            <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'slam_toolbox'</span><span class="p">),</span> <span class="s1">'launch/online_async_launch.py'</span><span class="p">)),</span>
-        <span class="n">launch_arguments</span><span class="o">=</span><span class="p">{</span>
-            <span class="s1">'slam_params_file'</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'crazyflie_examples'</span><span class="p">),</span> <span class="s1">'config/slam_params.yaml'</span><span class="p">),</span>
-            <span class="s1">'use_sim_time'</span><span class="p">:</span> <span class="s1">'False'</span><span class="p">,</span>
-        <span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-    <span class="p">),</span>
-    <span class="n">IncludeLaunchDescription</span><span class="p">(</span>
-        <span class="n">PythonLaunchDescriptionSource</span><span class="p">(</span>
-            <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'nav2_bringup'</span><span class="p">),</span> <span class="s1">'launch/bringup_launch.py'</span><span class="p">)),</span>
-        <span class="n">launch_arguments</span><span class="o">=</span><span class="p">{</span>
-            <span class="s1">'slam'</span><span class="p">:</span> <span class="s1">'False'</span><span class="p">,</span>
-            <span class="s1">'use_sim_time'</span><span class="p">:</span> <span class="s1">'False'</span><span class="p">,</span>
-            <span class="s1">'map'</span><span class="p">:</span> <span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'crazyflie_examples'</span><span class="p">)</span> <span class="o">+</span> <span class="s1">'/data/'</span> <span class="o">+</span> <span class="n">map_name</span> <span class="o">+</span> <span class="s1">'.yaml'</span><span class="p">,</span>
-            <span class="s1">'params_file'</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'crazyflie_examples'</span><span class="p">),</span> <span class="s1">'config/nav2_params.yaml'</span><span class="p">),</span>
-            <span class="s1">'autostart'</span><span class="p">:</span> <span class="s1">'True'</span><span class="p">,</span>
-            <span class="s1">'use_composition'</span><span class="p">:</span> <span class="s1">'True'</span><span class="p">,</span>
-            <span class="s1">'transform_publish_period'</span><span class="p">:</span> <span class="s1">'0.02'</span>
-        <span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-    <span class="p">),</span>
-    <span class="n">IncludeLaunchDescription</span><span class="p">(</span>
-        <span class="n">PythonLaunchDescriptionSource</span><span class="p">(</span>
-            <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">bringup_launch_dir</span><span class="p">,</span> <span class="s1">'rviz_launch.py'</span><span class="p">)),</span>
-        <span class="n">launch_arguments</span><span class="o">=</span><span class="p">{</span>
-            <span class="s1">'rviz_config'</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-                <span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'nav2_bringup'</span><span class="p">),</span> <span class="s1">'rviz'</span><span class="p">,</span> <span class="s1">'nav2_default_view.rviz'</span><span class="p">)}</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
-<span class="p">])</span>
+    <span class="k">return</span> <span class="n">LaunchDescription</span><span class="p">(</span>
+        <span class="p">[</span>
+            <span class="n">IncludeLaunchDescription</span><span class="p">(</span>
+                <span class="n">PythonLaunchDescriptionSource</span><span class="p">(</span>
+                    <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                        <span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'crazyflie_examples'</span><span class="p">),</span>
+                        <span class="s1">'launch/keyboard_velmux_launch.py'</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="p">),</span>
+            <span class="p">),</span>
+            <span class="n">IncludeLaunchDescription</span><span class="p">(</span>
+                <span class="n">PythonLaunchDescriptionSource</span><span class="p">(</span>
+                    <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                        <span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'slam_toolbox'</span><span class="p">),</span>
+                        <span class="s1">'launch/online_async_launch.py'</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="p">),</span>
+                <span class="n">launch_arguments</span><span class="o">=</span><span class="p">{</span>
+                    <span class="s1">'slam_params_file'</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                        <span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'crazyflie_examples'</span><span class="p">),</span>
+                        <span class="s1">'config/slam_params.yaml'</span><span class="p">,</span>
+                    <span class="p">),</span>
+                    <span class="s1">'use_sim_time'</span><span class="p">:</span> <span class="s1">'False'</span><span class="p">,</span>
+                <span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span>
+            <span class="p">),</span>
+            <span class="n">IncludeLaunchDescription</span><span class="p">(</span>
+                <span class="n">PythonLaunchDescriptionSource</span><span class="p">(</span>
+                    <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                        <span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'nav2_bringup'</span><span class="p">),</span>
+                        <span class="s1">'launch/bringup_launch.py'</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="p">),</span>
+                <span class="n">launch_arguments</span><span class="o">=</span><span class="p">{</span>
+                    <span class="s1">'slam'</span><span class="p">:</span> <span class="s1">'False'</span><span class="p">,</span>
+                    <span class="s1">'use_sim_time'</span><span class="p">:</span> <span class="s1">'False'</span><span class="p">,</span>
+                    <span class="s1">'map'</span><span class="p">:</span> <span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'crazyflie_examples'</span><span class="p">)</span>
+                    <span class="o">+</span> <span class="s1">'/data/'</span>
+                    <span class="o">+</span> <span class="n">map_name</span>
+                    <span class="o">+</span> <span class="s1">'.yaml'</span><span class="p">,</span>
+                    <span class="s1">'params_file'</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                        <span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'crazyflie_examples'</span><span class="p">),</span>
+                        <span class="s1">'config/nav2_params.yaml'</span><span class="p">,</span>
+                    <span class="p">),</span>
+                    <span class="s1">'autostart'</span><span class="p">:</span> <span class="s1">'True'</span><span class="p">,</span>
+                    <span class="s1">'use_composition'</span><span class="p">:</span> <span class="s1">'True'</span><span class="p">,</span>
+                    <span class="s1">'transform_publish_period'</span><span class="p">:</span> <span class="s1">'0.02'</span><span class="p">,</span>
+                <span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span>
+            <span class="p">),</span>
+            <span class="n">IncludeLaunchDescription</span><span class="p">(</span>
+                <span class="n">PythonLaunchDescriptionSource</span><span class="p">(</span>
+                    <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                        <span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'nav2_bringup'</span><span class="p">),</span>
+                        <span class="s1">'launch/rviz_launch.py'</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="p">),</span>
+                <span class="n">launch_arguments</span><span class="o">=</span><span class="p">{</span>
+                    <span class="s1">'rviz_config'</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                        <span class="n">get_package_share_directory</span><span class="p">(</span><span class="s1">'nav2_bringup'</span><span class="p">),</span>
+                        <span class="s1">'rviz'</span><span class="p">,</span>
+                        <span class="s1">'nav2_default_view.rviz'</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span>
+            <span class="p">),</span>
+        <span class="p">]</span>
+    <span class="p">)</span>
 </pre></div>
 </div>
-<p>The crazyflie_server, vel_mux and slam toolbox nodes are obviously the same as the mapping launch file example, with some key differences:</p>
+<p>The keyboard_velmux_launch.py (crazyflie server and vel_mux) and slam toolbox launch files are the same as in the mapping launch file example, with some key differences:</p>
 <ul class="simple">
 <li><p>crazyflie_server: The reference frame is set to ‘map’. This is to ensure compatibility with the NAV2 bringup node later.</p></li>
 <li><p>slam toolbox:  ‘map_frame’ set to ‘map, ‘mode’ set to localization with a ‘map_file_name’ and ‘map_start_pose’ (now remember marking the start position of the mapping tutorial?)</p></li>
 </ul>
-<p>The next two nodes are new, which are included IncludeLaunchDescription to include other launch files (since these are pretty big).</p>
+<p>The next two launch files are new, which are included with IncludeLaunchDescription (since these are pretty big).</p>
 <ul class="simple">
 <li><p>Navigation Bringup: ‘slam’ is set to false since that is already enabled, ‘map’ includes the yaml file of what was created in the previous mapping tutorial. ‘params_file’ contains all the parameters that have been altered a bit for the crazyflie.</p></li>
 <li><p>RVIZ2: ‘rviz_config’ is set to a default rviz2 file of Nav2 that saves us the trouble of setting everything up by hand.</p></li>
