@@ -60,7 +60,7 @@ In crazyflie.yaml, make sure that this following is added or uncommented
         pose:
             frequency: 10 # Hz
 
-In the first terminal, launch the server (use `backend:=cflib` if you need the odom topic)
+In the first terminal, launch the server
 
 .. code-block:: bash
 
@@ -197,45 +197,49 @@ Connecting with the Crazyflie
 
 Let's first look at the launch file real quick (multiranger_mapping_launch.py):
 
+.. code-block:: python
 
-.. code-block:: bash
+    def generate_launch_description():
 
-      return LaunchDescription([
-          IncludeLaunchDescription(
-          PythonLaunchDescriptionSource([os.path.join(
-              get_package_share_directory('crazyflie'), 'launch'),
-              '/launch.py']),
-          launch_arguments={
-              'backend': 'cflib',
-              'gui': 'false',
-              'teleop': 'false',
-              'mocap': 'false',
-              }.items()),
-          Node(
-              package='crazyflie',
-              executable='vel_mux.py',
-              name='vel_mux',
-              output='screen',
-              parameters=[{'hover_height': 0.3},
-                          {'incoming_twist_topic': '/cmd_vel'},
-                          {'robot_prefix': '/cf231'}]
-          ),
-          IncludeLaunchDescription(
-              PythonLaunchDescriptionSource(
-                  os.path.join(get_package_share_directory('slam_toolbox'), 'launch/online_async_launch.py')),
-              launch_arguments={
-                  'slam_params_file': os.path.join(get_package_share_directory('crazyflie_examples'), 'config/slam_params.yaml'),
-                  'use_sim_time': 'False',
-              }.items()
-          ),
-      ])
+        return LaunchDescription(
+            [
+                IncludeLaunchDescription(
+                    PythonLaunchDescriptionSource(
+                        os.path.join(
+                            get_package_share_directory('crazyflie_examples'),
+                            'launch/keyboard_velmux_launch.py',
+                        )
+                    ),
+                ),
+                IncludeLaunchDescription(
+                    PythonLaunchDescriptionSource(
+                        os.path.join(
+                            get_package_share_directory('slam_toolbox'),
+                            'launch/online_async_launch.py',
+                        )
+                    ),
+                    launch_arguments={
+                        'slam_params_file': os.path.join(
+                            get_package_share_directory('crazyflie_examples'),
+                            'config/slam_params.yaml',
+                        ),
+                        'use_sim_time': 'False',
+                    }.items(),
+                ),
+            ]
+        )
 
-      
-Here is an explanation of the nodes:
+Here is an explanation of the launch files:
 
-* The first node enables the crazyflie server, namely the python version (cflib) as that currently has logging enabled. This takes the crazyflies.yaml file you just edited and uses those values to set up the crazyflie. You might need to change some topic strings based on your Crazyflie name (`/cf231` to something else)
-* The second node is a velocity command handler, which takes an incoming twist message, makes the Crazyflie take off to a fixed height and enables velocity control of external packages (you'll see why soon enough).
-* The third node is the slam toolbox node. You noted that we gave it some different parameters, which can be found in the crazyflie_examples/config/slam_params.yaml. Here we upped the speed of the map generation, decreased the resolution and turn of ray matching as mentioned in the warning above.
+* The first launch file (keyboard_velmux_launch.py) starts everything needed to fly the Crazyflie with the keyboard: the Crazyflie server (with the default backend, using the crazyflies.yaml file you just edited), and a velocity command handler (vel_mux) which takes an incoming twist message, makes the Crazyflie take off to a fixed height and enables velocity control by external packages. You might need to change the robot name (`/cf231`) in keyboard_velmux_launch.py if your Crazyflie has a different name.
+* The second launch file is the slam toolbox node. You noted that we gave it some different parameters, which can be found in the crazyflie_examples/config/slam_params.yaml. Here we upped the speed of the map generation, decreased the resolution and turn of ray matching as mentioned in the warning above.
+
+.. note::
+  The SLAM toolbox gets the pose of the Crazyflie from the ``tf`` tree (``cf231/odom`` -> ``cf231``) and not from the ``odom`` topic.
+  This transform is broadcast by the Crazyflie server whenever the ``odom`` **or** the ``pose`` default topic is enabled,
+  so it is enough to enable ``odom`` as shown above. If the SLAM toolbox drops all scans (e.g., with messages about missing transforms), check with
+  ``ros2 topic echo /tf`` that the transform is published. Mind that the ``pose`` topic is not needed for this tutorial; if you
+  keep it in crazyflies.yaml next to ``odom``, you can remove it.
 
 Turn on your crazyflie and put it in the middle of the room you would like to map. Make sure to mark the starting position for later.
 
@@ -345,69 +349,87 @@ Next, install the Navigation2 Bringup package:
 Looking at the Launch file
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Let's take a look at the launch file (multiranger_nav3_launch.py):
+Let's take a look at the launch file (multiranger_nav2_launch.py):
 
 .. code-block:: python
 
-      map_name = 'map'
+    def generate_launch_description():
 
-      return LaunchDescription([
+        map_name = 'map'
 
-          IncludeLaunchDescription(
-              PythonLaunchDescriptionSource([os.path.join(
-                  get_package_share_directory('crazyflie'), 'launch'),
-                  '/launch.py']),
-              launch_arguments={
-                  'backend': 'cflib',
-                  'gui': 'false',
-                  'teleop': 'false',
-                  'mocap': 'false',
-                  }.items()),
-          Node(
-              package='crazyflie',
-              executable='vel_mux.py',
-              name='vel_mux',
-              output='screen',
-              parameters=[{'hover_height': 0.3},
-                          {'incoming_twist_topic': '/cmd_vel'},
-                          {'robot_prefix': '/cf231'}]
-          ),
-          IncludeLaunchDescription(
-              PythonLaunchDescriptionSource(
-                  os.path.join(get_package_share_directory('slam_toolbox'), 'launch/online_async_launch.py')),
-              launch_arguments={
-                  'slam_params_file': os.path.join(get_package_share_directory('crazyflie_examples'), 'config/slam_params.yaml'),
-                  'use_sim_time': 'False',
-              }.items()
-          ),
-          IncludeLaunchDescription(
-              PythonLaunchDescriptionSource(
-                  os.path.join(get_package_share_directory('nav2_bringup'), 'launch/bringup_launch.py')),
-              launch_arguments={
-                  'slam': 'False',
-                  'use_sim_time': 'False',
-                  'map': get_package_share_directory('crazyflie_examples') + '/data/' + map_name + '.yaml',
-                  'params_file': os.path.join(get_package_share_directory('crazyflie_examples'), 'config/nav2_params.yaml'),
-                  'autostart': 'True',
-                  'use_composition': 'True',
-                  'transform_publish_period': '0.02'
-              }.items()
-          ),
-          IncludeLaunchDescription(
-              PythonLaunchDescriptionSource(
-                  os.path.join(bringup_launch_dir, 'rviz_launch.py')),
-              launch_arguments={
-                  'rviz_config': os.path.join(
-                      get_package_share_directory('nav2_bringup'), 'rviz', 'nav2_default_view.rviz')}.items())
-      ])
+        return LaunchDescription(
+            [
+                IncludeLaunchDescription(
+                    PythonLaunchDescriptionSource(
+                        os.path.join(
+                            get_package_share_directory('crazyflie_examples'),
+                            'launch/keyboard_velmux_launch.py',
+                        )
+                    ),
+                ),
+                IncludeLaunchDescription(
+                    PythonLaunchDescriptionSource(
+                        os.path.join(
+                            get_package_share_directory('slam_toolbox'),
+                            'launch/online_async_launch.py',
+                        )
+                    ),
+                    launch_arguments={
+                        'slam_params_file': os.path.join(
+                            get_package_share_directory('crazyflie_examples'),
+                            'config/slam_params.yaml',
+                        ),
+                        'use_sim_time': 'False',
+                    }.items(),
+                ),
+                IncludeLaunchDescription(
+                    PythonLaunchDescriptionSource(
+                        os.path.join(
+                            get_package_share_directory('nav2_bringup'),
+                            'launch/bringup_launch.py',
+                        )
+                    ),
+                    launch_arguments={
+                        'slam': 'False',
+                        'use_sim_time': 'False',
+                        'map': get_package_share_directory('crazyflie_examples')
+                        + '/data/'
+                        + map_name
+                        + '.yaml',
+                        'params_file': os.path.join(
+                            get_package_share_directory('crazyflie_examples'),
+                            'config/nav2_params.yaml',
+                        ),
+                        'autostart': 'True',
+                        'use_composition': 'True',
+                        'transform_publish_period': '0.02',
+                    }.items(),
+                ),
+                IncludeLaunchDescription(
+                    PythonLaunchDescriptionSource(
+                        os.path.join(
+                            get_package_share_directory('nav2_bringup'),
+                            'launch/rviz_launch.py',
+                        )
+                    ),
+                    launch_arguments={
+                        'rviz_config': os.path.join(
+                            get_package_share_directory('nav2_bringup'),
+                            'rviz',
+                            'nav2_default_view.rviz',
+                        )
+                    }.items(),
+                ),
+            ]
+        )
 
 
-The crazyflie_server, vel_mux and slam toolbox nodes are obviously the same as the mapping launch file example, with some key differences:
+The keyboard_velmux_launch.py (crazyflie server and vel_mux) and slam toolbox launch files are the same as in the mapping launch file example, with some key differences:
 
 * crazyflie_server: The reference frame is set to 'map'. This is to ensure compatibility with the NAV2 bringup node later.
 * slam toolbox:  'map_frame' set to 'map, 'mode' set to localization with a 'map_file_name' and 'map_start_pose' (now remember marking the start position of the mapping tutorial?)
 
-The next two nodes are new, which are included IncludeLaunchDescription to include other launch files (since these are pretty big).
+The next two launch files are new, which are included with IncludeLaunchDescription (since these are pretty big).
 
 * Navigation Bringup: 'slam' is set to false since that is already enabled, 'map' includes the yaml file of what was created in the previous mapping tutorial. 'params_file' contains all the parameters that have been altered a bit for the crazyflie.
 * RVIZ2: 'rviz_config' is set to a default rviz2 file of Nav2 that saves us the trouble of setting everything up by hand.
