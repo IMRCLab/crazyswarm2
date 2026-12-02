@@ -11,8 +11,7 @@ Velocity mapping from the incoming Twist message:
   angular.z -> yaw_rate (rad/s)
   linear.z  -> < 0 triggers landing; >= 0 continues hovering
 
-Parameters
-----------
+Node parameters:
   hover_height (float, default 0.5): takeoff and hover height in meters
   incoming_twist_topic (string, default /cmd_vel): Twist topic to subscribe to
   robot_prefix (string, default ''): robot to control, e.g. /cf231;
