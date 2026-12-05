@@ -1,0 +1,91 @@
+<?xml version="1.0"?>
+<!--
+  Crazyflie 2.x model: body and four propellers, with inertial, collision and
+  visual properties, for simulators (Gazebo, MuJoCo, ...) and visualization.
+
+  Ported from the crazyflie_description package of Bitcraze's
+  crazyflie-simulation (urdf/crazyflie_body.xacro and its meshes):
+  https://github.com/bitcraze/crazyflie-simulation
+  Copyright (c) 2022 Bitcraze, MIT License, see the README of this package.
+
+  Differences with the original:
+  - every link and joint name takes a prefix, so that several Crazyflies can
+    be described side by side;
+  - meshes are referenced with package:// URIs;
+  - propeller collisions use the STL meshes of the same repository, which
+    unlike COLLADA files can also be loaded by MuJoCo;
+  - the Gazebo multicopter plugins are left out.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:property name="crazyflie_mesh_path" value="package://crazyflie_description/urdf"/>
+
+  <xacro:macro name="crazyflie_propeller" params="prefix number mesh x y">
+    <link name="${prefix}m${number}_prop">
+      <inertial>
+        <mass value="0.0008"/>
+        <inertia ixx="8.33333e-09" iyy="1.08333e-07" izz="1.13333e-07" ixy="0.0" ixz="0.0" iyz="0.0"/>
+      </inertial>
+      <visual>
+        <geometry>
+          <mesh filename="${crazyflie_mesh_path}/${mesh}.dae"/>
+        </geometry>
+      </visual>
+      <collision>
+        <geometry>
+          <mesh filename="${crazyflie_mesh_path}/${mesh}.stl"/>
+        </geometry>
+      </collision>
+    </link>
+
+    <joint name="${prefix}body_to_m${number}_prop" type="continuous">
+      <parent link="${prefix}base_link"/>
+      <child link="${prefix}m${number}_prop"/>
+      <origin xyz="${x} ${y} 0.021" rpy="0 0 0"/>
+      <axis xyz="0 0 1"/>
+      <limit effort="1.0" velocity="120.0"/>
+    </joint>
+  </xacro:macro>
+
+  <!--
+    Crazyflie whose root link is the prefixed base_footprint, a massless frame
+    that the body, the prefixed base_link, is attached to.
+  -->
+  <xacro:macro name="crazyflie" params="prefix:=''">
+    <link name="${prefix}base_footprint"/>
+
+    <link name="${prefix}base_link">
+      <inertial>
+        <origin xyz="0 0 0.017425" rpy="0 0 0"/>
+        <mass value="0.025"/>
+        <inertia
+          ixx="1.6571710e-05" iyy="1.6655602e-05" izz="2.9261652e-05"
+          ixy="8.30806e-07" ixz="7.18277e-07" iyz="1.800197e-06"/>
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0.017425" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="${crazyflie_mesh_path}/cf2_assembly.dae"/>
+        </geometry>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0.017425" rpy="0 0 0"/>
+        <geometry>
+          <box size="0.10 0.10 0.03485"/>
+        </geometry>
+      </collision>
+    </link>
+
+    <joint name="${prefix}base_to_body" type="fixed">
+      <parent link="${prefix}base_footprint"/>
+      <child link="${prefix}base_link"/>
+    </joint>
+
+    <!-- Propellers are numbered like the motors M1 to M4, clockwise from the front right one. -->
+    <xacro:crazyflie_propeller prefix="${prefix}" number="1" mesh="ccw_prop" x="0.031" y="-0.031"/>
+    <xacro:crazyflie_propeller prefix="${prefix}" number="2" mesh="cw_prop" x="-0.031" y="-0.031"/>
+    <xacro:crazyflie_propeller prefix="${prefix}" number="3" mesh="ccw_prop" x="-0.031" y="0.031"/>
+    <xacro:crazyflie_propeller prefix="${prefix}" number="4" mesh="cw_prop" x="0.031" y="0.031"/>
+  </xacro:macro>
+
+</robot>
