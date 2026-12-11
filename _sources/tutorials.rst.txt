@@ -329,6 +329,10 @@ If not, you could tweak with the parameters of  the `SLAM toolbox <https://githu
 Connecting with Nav2 Bringup
 ----------------------------
 
+.. warning::
+
+    This has been tested with Humble. For Jazzy and newer versions, there are breaking changes in Nav2, see `this issue <https://github.com/IMRCLab/crazyswarm2/issues/921>`_.
+
 With the previous tutorial you made a map of the environment, so now it is time to use it for navigation!
 
 Preperation
