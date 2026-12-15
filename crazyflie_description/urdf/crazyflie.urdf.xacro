@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!--
+  Crazyflie 2.x URDF, see crazyflie.xacro.
+
+  Generate a plain URDF with:
+    xacro crazyflie.urdf.xacro > crazyflie.urdf
+  or prefix every link and joint name, for instance for robot cf231:
+    xacro crazyflie.urdf.xacro prefix:=cf231_ > cf231.urdf
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="crazyflie">
+  <xacro:arg name="prefix" default=""/>
+
+  <xacro:include filename="crazyflie.xacro"/>
+
+  <xacro:crazyflie prefix="$(arg prefix)"/>
+</robot>
