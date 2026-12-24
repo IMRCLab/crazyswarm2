@@ -414,14 +414,15 @@ class CrazyflieServer(Node):
                 partial(self._cmd_full_state_changed, uri=uri),
                 10,
             )
-            qos_profile = QoSProfile(
-                reliability=QoSReliabilityPolicy.BEST_EFFORT,
-                history=QoSHistoryPolicy.KEEP_LAST,
-                depth=1,
-                deadline=Duration(seconds=0, nanoseconds=1e9 / 100.0),
-            )
 
-            self.create_subscription(NamedPoseArray, '/poses', self._poses_changed, qos_profile)
+        qos_profile = QoSProfile(
+            reliability=QoSReliabilityPolicy.BEST_EFFORT,
+            history=QoSHistoryPolicy.KEEP_LAST,
+            depth=1,
+            deadline=Duration(seconds=0, nanoseconds=1e9 / 100.0),
+        )
+
+        self.create_subscription(NamedPoseArray, '/poses', self._poses_changed, qos_profile)
 
         self.create_service(Arm, 'all/arm', self._arm_callback)
         self.create_service(Takeoff, 'all/takeoff', self._takeoff_callback)
