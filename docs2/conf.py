@@ -13,16 +13,12 @@
 # All configuration values have a default; values that are commented out
 # serve to show the default.
 
-# If extensions (or modules to document with autodoc) are in another directory,
-# add these directories to sys.path here. If the directory is relative to the
-# documentation root, use os.path.abspath to make it absolute, like shown here.
-#
-# import os
-# import sys
-# sys.path.insert(0, os.path.abspath('..'))
-# sys.path.insert(0, os.path.abspath('../ros_ws/src/crazyswarm/scripts'))
+import sys
+from pathlib import Path
 
 import sphinx_rtd_theme
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'crazyflie_py'))
 
 # -- General configuration ------------------------------------------------
 
@@ -166,7 +162,8 @@ html_theme = 'sphinx_rtd_theme'
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,
 # so a file named "default.css" will overwrite the builtin "default.css".
-# html_static_path = ['_static']
+html_static_path = ['_static']
+html_css_files = ['api.css']
 
 # Add any extra paths that contain custom files (such as robots.txt or
 # .htaccess) here, relative to this directory. These files are copied
@@ -254,13 +251,16 @@ htmlhelp_basename = 'Crazyswarmdoc'
 # instead of alphabetically.
 autodoc_member_order = 'bysource'
 
-# Do not try to import ROS modules so we can build on more machines easily.
+# Keep descriptions like "array-like of float[3]" as text.
+napoleon_use_param = False
+
+# Build the Python reference without sourcing a ROS 2 workspace.
 autodoc_mock_imports = [
-    'crazyswarm',
-    'numpy',
-    'rospy',
-    'std_msgs',
+    'crazyflie_interfaces',
+    'geometry_msgs',
+    'rcl_interfaces',
+    'rclpy',
     'std_srvs',
-    'tf',
-    'tf_conversions',
+    'termios',
+    'transforms3d',
 ]

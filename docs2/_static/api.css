@@ -1,0 +1,11 @@
+#api-reference .pre,
+#api-reference .sig * {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 40rem) {
+    #api-reference .field-list {
+        display: block;
+    }
+}
