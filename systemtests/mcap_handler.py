@@ -25,8 +25,10 @@ class McapHandler:
                     return topic_type.type
             raise ValueError(f"topic {topic_name} not in bag")
 
+        # read_next_ext adds the send timestamp after the receive timestamp.
+        read_next = getattr(reader, "read_next_ext", None) or reader.read_next
         while reader.has_next():
-            topic, data, timestamp = reader.read_next()
+            topic, data, timestamp = read_next()[:3]
             msg_type = get_message(typename(topic))
             msg = deserialize_message(data, msg_type)
             yield topic, msg, timestamp
