@@ -1,12 +1,17 @@
 import os
 import yaml
 from ament_index_python.packages import get_package_share_directory
-from launch import LaunchDescription
+from launch import Condition, LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch_ros.actions import Node
-from launch.conditions import LaunchConfigurationEquals
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration, PythonExpression
+
+
+def config_equals(name, value):
+    # Match strings exactly. EqualsSubstitution would also enable teleop for 'true' or '1'.
+    return Condition(predicate=lambda context: context.launch_configurations.get(name) == value)
+
 
 def parse_yaml(context):
     # Load the crazyflies YAML file
@@ -72,7 +77,7 @@ def parse_yaml(context):
         Node(
             package='crazyflie_server_cflib',
             executable='crazyflie_server',
-            condition=LaunchConfigurationEquals('backend','cflib'),
+            condition=config_equals('backend', 'cflib'),
             name='crazyflie_server',
             output='screen',
             parameters= server_params,
@@ -80,7 +85,7 @@ def parse_yaml(context):
         Node(
             package='crazyflie_server_cflib2',
             executable='crazyflie_server',
-            condition=LaunchConfigurationEquals('backend','cflib2'),
+            condition=config_equals('backend', 'cflib2'),
             name='crazyflie_server',
             output='screen',
             parameters= server_params,
@@ -88,7 +93,7 @@ def parse_yaml(context):
         Node(
             package='crazyflie_server_cpp',
             executable='crazyflie_server',
-            condition=LaunchConfigurationEquals('backend','cpp'),
+            condition=config_equals('backend', 'cpp'),
             name='crazyflie_server',
             output='screen',
             parameters= server_params,
@@ -97,7 +102,7 @@ def parse_yaml(context):
         Node(
             package='crazyflie_sim',
             executable='crazyflie_server',
-            condition=LaunchConfigurationEquals('backend','sim'),
+            condition=config_equals('backend', 'sim'),
             name='crazyflie_server',
             output='screen',
             emulate_tty=True,
@@ -140,7 +145,7 @@ def generate_launch_description():
         DeclareLaunchArgument('teleop_yaml_file', default_value=''),
         OpaqueFunction(function=parse_yaml),
         Node(
-            condition=LaunchConfigurationEquals('teleop', 'True'),
+            condition=config_equals('teleop', 'True'),
             package='crazyflie',
             executable='teleop',
             name='teleop',
@@ -167,13 +172,13 @@ def generate_launch_description():
             parameters= [PythonExpression(["'" + telop_yaml_path +"' if '", LaunchConfiguration('teleop_yaml_file'), "' == '' else '", LaunchConfiguration('teleop_yaml_file'), "'"])],
         ),
         Node(
-            condition=LaunchConfigurationEquals('teleop', 'True'),
+            condition=config_equals('teleop', 'True'),
             package='joy',
             executable='joy_node',
             name='joy_node' # by default id=0
         ),
         Node(
-            condition=LaunchConfigurationEquals('rviz', 'True'),
+            condition=config_equals('rviz', 'True'),
             package='rviz2',
             namespace='',
             executable='rviz2',
