@@ -46,6 +46,7 @@ Contents
    installation
    overview
    usage
+   api
    tutorials
    howto
    faq

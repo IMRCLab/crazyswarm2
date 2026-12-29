@@ -37,20 +37,7 @@ def arrayToGeometryPoint(a):
 
 
 class TimeHelper:
-    """
-    Object containing all time-related functionality.
-
-    This class mainly exists to support both real hardware and (potentially
-    faster or slower than realtime) simulation with the same script.
-    When running on real hardware, this class uses ROS time functions.
-    The simulation equivalent does not depend on ROS.
-
-    Attributes:
-        visualizer: No-op object conforming to the Visualizer API used in
-            simulation scripts. Maintains the property that scripts should not
-            know/care if they are running in simulation or not.
-
-    """
+    """Read the ROS 2 node clock and process callbacks while waiting."""
 
     def __init__(self, node):
         self.node = node
@@ -95,7 +82,10 @@ class Crazyflie:
     """
     Object representing a single robot.
 
-    The bulk of the module's functionality is contained in this class.
+    Attributes:
+        initialPosition: Initial position from the server configuration, in meters.
+        uri: Connection URI from the server configuration.
+
     """
 
     def __init__(self, node, cfname, paramTypeDict):
@@ -104,7 +94,7 @@ class Crazyflie:
 
         Args:
             node: ROS node reference.
-            cfname (string): Name of the robot names[ace].
+            cfname (string): Name of the robot.
             paramTypeDict: dictionary of the parameter types.
 
         """
@@ -206,23 +196,15 @@ class Crazyflie:
         """
         Set the group mask bits for this robot.
 
-        The purpose of groups is to make it possible to trigger an action
-        (for example, executing a previously-uploaded trajectory) on a subset
-        of all robots without needing to send more than one radio packet.
-        This is important to achieve tight, synchronized 'choreography'.
+        Each bit in the mask represents membership in one of eight groups.
+        For commands that support group filtering, the robot responds if
+        its mask shares at least one bit with the command's mask. A command
+        mask of zero selects all robots.
 
-        Up to 8 groups may exist, corresponding to bits in the groupMask byte.
-        When a broadcast command is triggered on the :obj:`CrazyflieServer` object
-        with a groupMask argument, the command only affects those robots whose
-        groupMask has a nonzero bitwise-AND with the command's groupMask.
-        A command with a groupMask of zero applies to all robots regardless of
-        group membership.
-
-        Some individual robot (not broadcast) commands also support groupMask,
-        but it is not especially useful in that case.
+        Check the backend and command before relying on group filtering.
+        In particular, the cflib backend ignores the mask for takeoff.
 
         Args:
-        ----
             groupMask (int): An 8-bit integer representing this robot's
                 membership status in each of the <= 8 possible groups.
 
@@ -275,29 +257,25 @@ class Crazyflie:
 
     def emergency(self):
         """
-        Emergency stop. Cuts power; causes future commands to be ignored.
+        Request an emergency stop.
 
-        This command is useful if the operator determines that the control
-        script is flawed, and that continuing to follow it will cause wrong/
-        self-destructive behavior from the robots. In addition to cutting
-        power to the motors, it ensures that any future commands, both high-
-        level and streaming, will have no effect.
-
-        The only ways to reset the firmware after an emergency stop has occurred
-        are a physical hard reset or an nRF51 Reboot command.
+        This method returns without waiting for confirmation. When the
+        `firmware supervisor`_ handles the request, it stops the motors and
+        locks the robot until reboot. A robot in flight will fall.
+        The simulation backend only logs the request.
         """
         req = Empty.Request()
         self.emergencyService.call_async(req)
 
     def takeoff(self, targetHeight, duration, groupMask=0):
         """
-        Execute a takeoff - fly straight up, then hover indefinitely.
+        Request a vertical takeoff to the specified height.
 
-        Asynchronous command; returns immediately.
+        Returns immediately. The cflib backend does not forward
+        ``groupMask`` for takeoff.
 
         Args:
-        ----
-            targetHeight (float): The z-coordinate at which to hover.
+            targetHeight (float): The target z-coordinate in meters.
             duration (float): How long until the height is reached. Seconds.
             groupMask (int): Group mask bits. See :meth:`setGroupMask()` doc.
 
@@ -310,12 +288,12 @@ class Crazyflie:
 
     def land(self, targetHeight, duration, groupMask=0):
         """
-        Execute a landing - fly straight down. User must cut power after.
+        Request a vertical landing at the specified height.
 
-        Asynchronous command; returns immediately.
+        Returns without waiting for touchdown. This method does not
+        send a separate disarm request.
 
         Args:
-        ----
             targetHeight (float): The z-coordinate at which to land. Meters.
                 Usually should be a few centimeters above the initial position
                 to ensure that the controller does not try to penetrate the
@@ -344,9 +322,7 @@ class Crazyflie:
 
     def goTo(self, goal, yaw, duration, relative=False, groupMask=0):
         """
-        Move smoothly to the goal, then hover indefinitely.
-
-        Asynchronous command; returns immediately.
+        Request a smooth move to the goal and return immediately.
 
         Plans a smooth trajectory from the current state to the goal position.
         Will stop smoothly at the goal with minimal overshoot. If the current
@@ -360,20 +336,19 @@ class Crazyflie:
         acceleration. The jerk (derivative of acceleration) is fixed at zero at
         both boundary conditions.
 
-        Note: it is the user's responsibility to ensure that the goTo command
-        is feasible. If the duration is too short, the trajectory will require
-        impossible accelerations and velocities. The planner will not correct
-        this, and the failure to achieve the desired states will cause the
-        controller to become unstable.
+        Warning:
+            Allow enough time for the move. The planner does not enforce
+            velocity or acceleration limits. Overlapping moves can produce
+            unexpected paths and large accelerations.
 
         Args:
             goal (iterable of 3 floats): The goal position. Meters.
-            yaw (float): The goal yaw angle (heading). Radians.
+            yaw (float): Goal yaw in radians.
             duration (float): How long until the goal is reached. Seconds.
-            relative (bool): If true, the goal position is interpreted as a
-                relative offset from the current position. Otherwise, the goal
-                position is interpreted as absolute coordintates in the global
-                reference frame.
+            relative (bool): By default, ``goal`` and ``yaw`` are absolute in the
+                global frame. If true, both are offsets from the position and
+                yaw at the start of the planned move. While active, the planner uses its
+                current setpoint, including when holding the last goal.
             groupMask (int): Group mask bits. See :meth:`setGroupMask()` doc.
 
         """
@@ -389,15 +364,16 @@ class Crazyflie:
         """
         Upload a piecewise polynomial trajectory for later execution.
 
-        See uav_trajectory.py for more information about piecewise polynomial
-        trajectories.
+        Wait for the service call to finish or ROS to shut down. This method
+        does not return the upload result.
 
         Args:
-        ----
-            trajectoryId (int): ID number of this trajectory. Multiple
-                trajectories can be uploaded. TODO: what is the maximum ID?
-            pieceOffset (int): TODO(whoenig): explain this.
-            trajectory (:obj:`pycrazyswarm.uav_trajectory.Trajectory`): Trajectory object.
+            trajectoryId (int): ID to pass to :meth:`startTrajectory`.
+            pieceOffset (int): Starting piece index in trajectory memory on the C++
+                backend. The simulator stores trajectories by ID and ignores the
+                offset. The cflib backend writes at address zero and uses the
+                offset only when defining the trajectory.
+            trajectory: A ``crazyflie_py.uav_trajectory.Trajectory`` object.
 
         """
         pieces = []
@@ -425,10 +401,9 @@ class Crazyflie:
         """
         Begin executing a previously uploaded trajectory.
 
-        Asynchronous command; returns immediately.
+        Returns immediately.
 
         Args:
-        ----
             trajectoryId (int): ID number as given to :meth:`uploadTrajectory()`.
             timescale (float): Scales the trajectory duration by this factor.
                 For example if timescale == 2.0, the trajectory will take twice
@@ -450,30 +425,23 @@ class Crazyflie:
 
     def notifySetpointsStop(self, remainValidMillisecs=100, groupMask=0):
         """
-        Informs that streaming low-level setpoint packets are about to stop.
+        Release the priority of streaming setpoints.
 
-        Streaming setpoints are :meth:`cmdVelocityWorld`, :meth:`cmdFullState`,
-        and so on. For safety purposes, they normally preempt onboard high-level
-        commands such as :meth:`goTo`.
+        Streaming commands such as :meth:`cmdPosition` and :meth:`cmdFullState`
+        take priority over high-level commands. To return to high-level
+        control, send this request after the last streaming setpoint and
+        before the next high-level command. The request itself does not
+        command a hover or landing.
 
-        Once preempted, the Crazyflie will not switch back to high-level
-        commands (or other behaviors determined by onboard planning/logic) until
-        a significant amount of time has elapsed where no low-level setpoint
-        was received.
-
-        This command short-circuits that waiting period to a user-chosen time.
-        It should be called after sending the last low-level setpoint, and
-        before sending any high-level command.
-
-        A common use case is to execute the :meth:`land` command after using
-        streaming setpoint modes.
+        See the firmware documentation on `setpoint priority`_.
+        The simulation backend only logs the request.
 
         Args:
-            remainValidMillisecs (int): Number of milliseconds that the last
-                streaming setpoint should be followed before reverting to the
-                onboard-determined behavior. May be longer e.g. if one radio
-                is controlling many robots.
-            groupMask (int): Group mask bits. See :meth:`setGroupMask()` doc.
+            remainValidMillisecs (int): Legacy duration field. The C++ backend
+                forwards it and the cflib backend sends zero. `Firmware 2026.08`_
+                ignores this field, so it does not provide a delay.
+            groupMask (int): Neither the C++ nor the cflib backend forwards
+                this mask for this request.
 
         """
         req = NotifySetpointsStop.Request()
@@ -483,13 +451,13 @@ class Crazyflie:
 
     def arm(self, arm=True):
         """
-        Arms the quadrotor.
+        Request arming or disarming.
 
-        For a brushless or Bolt-based drone the motors start spinning and flight
-        is enabled.
+        Arming can start the motors. The client does not wait for
+        confirmation. The simulation backend has no arming service.
 
         Args:
-            arm (boolean): True if the motors should be armed, False otherwise.
+            arm (bool): True if the motors should be armed, False otherwise.
 
         """
         req = Arm.Request()
@@ -532,7 +500,7 @@ class Crazyflie:
             name (str): The parameter's name.
 
         Returns:
-            value (Any): The parameter's value.
+            The parameter's value, or NaN if the lookup raises an exception.
 
         """
         try:
@@ -602,11 +570,8 @@ class Crazyflie:
         obtained from any trajectory parameterization that is at least three
         times differentiable, e.g. piecewise polynomials.
 
-        Sending a streaming setpoint of any type will force a change from
-        high-level to low-level command mode. Currently, there is no mechanism
-        to change back, but it is a high-priority feature to implement.
-        This means it is not possible to use e.g. :meth:`land()` or
-        :meth:`goTo()` after a streaming setpoint has been sent.
+        Streaming setpoints take priority over high-level commands.
+        After the last setpoint, see :meth:`notifySetpointsStop`.
 
         Args:
             pos (array-like of float[3]): Position. Meters.
@@ -712,7 +677,9 @@ class Crazyflie:
 
     def cmdPosition(self, pos, yaw=0.):
         """
-        Send a streaming command of absolute position and yaw setpoint.
+        Send a streaming setpoint for absolute position and yaw.
+
+        The simulation backend does not subscribe to this topic.
 
         Useful for slow maneuvers where a high-level planner determines the
         desired position, and the rest is left to the onboard controller.
@@ -721,9 +688,8 @@ class Crazyflie:
         :meth:`cmdFullState()` documentation.
 
         Args:
-        ----
             pos (array-like of float[3]): Position. Meters.
-            yaw (float): Yaw angle. Radians.
+            yaw (float): Yaw angle. Degrees.
 
         """
         self.cmdPositionMsg.header.stamp = self.node.get_clock().now().to_msg()
@@ -739,6 +705,7 @@ class Crazyflie:
 
         Sends vx/vy velocity and yaw rate commands while holding a fixed
         height. This is the mode used by velocity-based teleoperation.
+        The simulation backend only logs this command.
 
         Args:
             vx (float): Velocity in the x direction. Meters / second.
@@ -829,28 +796,36 @@ class Crazyflie:
         self.position = [float(positionMsg.x), float(positionMsg.y), float(positionMsg.z)]
 
     def get_pose(self):
+        """Return the latest pose, or an empty dictionary before the first pose update."""
         return self.pose
 
     def get_position(self):
+        """
+        Return the last position received from the pose topic, in meters.
+
+        The initial value ``[0, 0, 0]`` is a placeholder. If pose updates stop,
+        the cached value remains unchanged.
+        """
         return self.position
 
 
 class CrazyflieServer(rclpy.node.Node):
     """
-    Object for broadcasting commands to all robots at once.
+    Access individual :obj:`Crazyflie` objects and send group commands.
 
-    Also is the container for the individual :obj:`Crazyflie` objects.
+    Command timing depends on the backend. For example, the cflib backend
+    sends a group takeoff request to each robot in turn.
 
     Attributes:
-        crazyfiles (List[Crazyflie]): List of one Crazyflie object per robot,
-            as determined by the crazyflies.yaml config file.
+        crazyflies (List[Crazyflie]): One object per robot.
+        crazyfliesByName (Dict[str, Crazyflie]): The same objects keyed by name.
         crazyfliesById (Dict[int, Crazyflie]): Index to the same Crazyflie
             objects by their ID number (last byte of radio address).
 
     """
 
     def __init__(self):
-        """Initialize the server. Waits for all ROS services before returning."""
+        """Wait for server services and discover the available robots."""
         super().__init__('CrazyflieAPI')
 
         # wait for server to be fully started
@@ -940,33 +915,28 @@ class CrazyflieServer(rclpy.node.Node):
 
     def emergency(self):
         """
-        Emergency stop. Cuts power; causes future commands to be ignored.
+        Request an emergency stop for all robots.
 
-        This command is useful if the operator determines that the control
-        script is flawed, and that continuing to follow it will cause wrong/
-        self-destructive behavior from the robots. In addition to cutting
-        power to the motors, it ensures that any future commands, both high-
-        level and streaming, will have no effect.
-
-        The only ways to reset the firmware after an emergency stop has occurred
-        are a physical hard reset or an nRF51 Reboot command.
+        See :meth:`Crazyflie.emergency` for the firmware behavior.
+        The simulation backend only logs the request.
         """
         req = Empty.Request()
         self.emergencyService.call_async(req)
 
     def takeoff(self, targetHeight, duration, groupMask=0):
         """
-        Broadcasted takeoff - fly straight up, then hover indefinitely.
+        Request takeoff for the group.
 
-        Broadcast version of :meth:`Crazyflie.takeoff()`. All robots that match the
-        groupMask take off at exactly the same time. Use for synchronized
-        movement. Asynchronous command; returns immediately.
+        Group version of :meth:`Crazyflie.takeoff()`. Returns immediately.
+
+        Warning:
+            The cflib backend does not forward ``groupMask`` for takeoff.
+            A group takeoff request reaches every robot on that backend.
 
         Args:
-        ----
-            targetHeight (float): The z-coordinate at which to hover.
+            targetHeight (float): The target z-coordinate in meters.
             duration (float): How long until the height is reached. Seconds.
-            groupMask (int): Group mask bits. See :meth:`setGroupMask()` doc.
+            groupMask (int): Group mask bits. See :meth:`Crazyflie.setGroupMask()` doc.
 
         """
         req = Takeoff.Request()
@@ -977,14 +947,11 @@ class CrazyflieServer(rclpy.node.Node):
 
     def land(self, targetHeight, duration, groupMask=0):
         """
-        Broadcasted landing - fly straight down. User must cut power after.
+        Request landing for the group.
 
-        Broadcast version of :meth:`Crazyflie.land()`. All robots that match the
-        groupMask land at exactly the same time. Use for synchronized
-        movement. Asynchronous command; returns immediately.
+        Group version of :meth:`Crazyflie.land()`. Returns immediately.
 
         Args:
-        ----
             targetHeight (float): The z-coordinate at which to land. Meters.
                 Usually should be a few centimeters above the initial position
                 to ensure that the controller does not try to penetrate the
@@ -1001,22 +968,15 @@ class CrazyflieServer(rclpy.node.Node):
 
     def goTo(self, goal, yaw, duration, groupMask=0):
         """
-        Broadcasted goTo - Move smoothly to goal, then hover indefinitely.
+        Request a relative move for the group.
 
-        Broadcast version of :meth:`Crazyflie.goTo()`. All robots that match the
-        groupMask start moving at exactly the same time. Use for synchronized
-        movement. Asynchronous command; returns immediately.
-
-        While the individual goTo() supports both relative and absolute
-        coordinates, the broadcasted goTo only makes sense with relative
-        coordinates (since absolute broadcasted goTo() would cause a collision).
-        Therefore, there is no `relative` kwarg.
-
-        See docstring of :meth:`Crazyflie.goTo()` for additional details.
+        Unlike :meth:`Crazyflie.goTo`, this method always sends a relative
+        request. Each robot applies the same position and yaw offsets to
+        its own starting point. Returns immediately.
 
         Args:
             goal (iterable of 3 floats): The goal offset. Meters.
-            yaw (float): The goal yaw angle (heading). Radians.
+            yaw (float): Yaw offset in radians.
             duration (float): How long until the goal is reached. Seconds.
             groupMask (int): Group mask bits. See :meth:`Crazyflie.setGroupMask()` doc.
 
@@ -1033,10 +993,10 @@ class CrazyflieServer(rclpy.node.Node):
                         timescale=1.0, reverse=False,
                         relative=True, groupMask=0):
         """
-        Broadcasted - begins executing a previously uploaded trajectory.
+        Request execution of a previously uploaded trajectory for the group.
 
-        Broadcast version of :meth:`Crazyflie.startTrajectory()`.
-        Asynchronous command; returns immediately.
+        Group version of :meth:`Crazyflie.startTrajectory()`.
+        Returns immediately.
 
         Args:
             trajectoryId (int): ID number as given to :meth:`Crazyflie.uploadTrajectory()`.
@@ -1059,13 +1019,13 @@ class CrazyflieServer(rclpy.node.Node):
 
     def arm(self, arm=True):
         """
-        Broadcasted arming.
+        Request arming or disarming for the group.
 
-        For a brushless or Bolt-based drone the motors start spinning and flight
-        is enabled.
+        Arming can start the motors. The client does not wait for
+        confirmation. The simulation backend has no arming service.
 
         Args:
-            arm (boolean): True if the motors should be armed, False otherwise.
+            arm (bool): True if the motors should be armed, False otherwise.
 
         """
         req = Arm.Request()
@@ -1073,7 +1033,7 @@ class CrazyflieServer(rclpy.node.Node):
         self.armService.call_async(req)
 
     def setParam(self, name, value):
-        """Set parameter via broadcasts. See Crazyflie.setParam for details."""
+        """Request a parameter change for the group. See :meth:`Crazyflie.setParam`."""
         try:
             param_name = 'all.params.' + name
             param_type = self.paramTypeDict[name]
@@ -1091,19 +1051,15 @@ class CrazyflieServer(rclpy.node.Node):
 
     def cmdFullState(self, pos, vel, acc, yaw, omega):
         """
-        Send a streaming full-state controller setpoint command.
+        Publish a full-state setpoint on ``all/cmd_full_state``.
 
-        The full-state setpoint is most useful for aggressive maneuvers where
-        feedforward inputs for acceleration and angular velocity are critical
-        to obtaining good tracking performance. Full-state setpoints can be
-        obtained from any trajectory parameterization that is at least three
-        times differentiable, e.g. piecewise polynomials.
+        The C++ backend subscribes to this topic. The cflib and
+        simulation backends subscribe only to individual robots'
+        :meth:`Crazyflie.cmdFullState` topics.
 
-        Sending a streaming setpoint of any type will force a change from
-        high-level to low-level command mode. Currently, there is no mechanism
-        to change back, but it is a high-priority feature to implement.
-        This means it is not possible to use e.g. :meth:`land()` or
-        :meth:`goTo()` after a streaming setpoint has been sent.
+        Streaming setpoints take priority over high-level commands.
+        After the last setpoint, see :meth:`Crazyflie.notifySetpointsStop`
+        for each robot.
 
         Args:
             pos (array-like of float[3]): Position. Meters.
